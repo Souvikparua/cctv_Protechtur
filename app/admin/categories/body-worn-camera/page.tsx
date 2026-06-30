@@ -1,0 +1,285 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Plus, Edit2, Trash2, Upload, X } from 'lucide-react';
+import Image from 'next/image';
+import { useGlobalQuotationData } from '@/lib/useGlobalQuotationData';
+import CategoryExcelUpload from '@/components/CategoryExcelUpload';
+import { CategoryProductsTable } from '@/components/CategoryProductsTable';
+import { CategoryProductForm } from '@/components/CategoryProductForm';
+
+interface Product {
+  id: number;
+  name: string;
+  brand: string;
+  resolution: string;
+  batteryLife: string;
+  storage: string;
+  hsnCode: string;
+  price: number;
+  originalPrice: number;
+  priceNote?: string | null;
+  image: string;
+  specs: string[];
+  rating: number;
+  reviews: number;
+  isActive: boolean;
+}
+
+export default function BodyWornCameraAdmin() {
+  // Get global data from admin quotation management
+  const { data: globalData, loading: loadingGlobal } = useGlobalQuotationData();
+  
+  const [products, setProducts] = useState<Product[]>([]);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [imagePreview, setImagePreview] = useState<string>('');
+  const [loading, setLoading] = useState(false);
+
+  const [formData, setFormData] = useState({
+    name: '',
+    brand: '',
+    resolution: '1080P',
+    batteryLife: '8 Hours',
+    storage: '32GB',
+    hsnCode: '',
+    price: '',
+    originalPrice: '',
+    priceNote: '',
+    image: '',
+    specs: [''],
+    rating: '4.5',
+    reviews: '0',
+    isActive: true
+  });
+
+  useEffect(() => {
+    fetchProducts();
+  }, []);
+
+  const fetchProducts = async () => {
+    try {
+      const res = await fetch('/api/body-worn-camera-products?admin=true');
+      const data = await res.json();
+      
+      if (data.success) {
+        const mappedProducts = data.products.map((p: any) => ({
+        id: p.id,
+        description: p.description || '',
+        saleExGst: p.sale_price_ex_gst != null && p.sale_price_ex_gst !== '' ? parseFloat(p.sale_price_ex_gst) : null,
+        name: p.name,
+        brand: p.brand,
+          resolution: p.resolution,
+          batteryLife: p.battery_life,
+          storage: p.storage,
+        hsnCode: p.hsn_code || '',
+        price: parseFloat(p.price),
+        originalPrice: parseFloat(p.original_price),
+        priceNote: p.price_note || '',
+        image: p.image || '',
+        specs: Array.isArray(p.specs) ? p.specs : [],
+        rating: parseFloat(p.rating) || 4.5,
+        reviews: p.reviews || 0,
+        isActive: p.is_active
+      }));
+      setProducts(mappedProducts);
+      }
+    } catch (error) {
+      console.error('Error fetching products:', error);
+    }
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64String = reader.result as string;
+        setImagePreview(base64String);
+        setFormData({ ...formData, image: base64String });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleAddSpec = () => {
+    setFormData({ ...formData, specs: [...formData.specs, ''] });
+  };
+
+  const handleRemoveSpec = (index: number) => {
+    const newSpecs = formData.specs.filter((_, i) => i !== index);
+    setFormData({ ...formData, specs: newSpecs });
+  };
+
+  const handleSpecChange = (index: number, value: string) => {
+    const newSpecs = [...formData.specs];
+    newSpecs[index] = value;
+    setFormData({ ...formData, specs: newSpecs });
+  };
+
+  const parsePriceInput = (value: string) => {
+    const normalized = value.replace(/,/g, '').trim();
+    const match = normalized.match(/([0-9]+(?:\.[0-9]+)?)/);
+    if (!match) {
+      return { amount: '', note: '' };
+    }
+    const amount = match[1];
+    const note = normalized.slice(normalized.indexOf(amount) + amount.length).trim();
+    return { amount, note };
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedPrice = parsePriceInput(formData.price);
+    const parsedOriginal = parsePriceInput(formData.originalPrice);
+    const resolvedOriginal = parsedOriginal.amount ? parsedOriginal : { amount: parsedPrice.amount, note: '' };
+
+    if (!formData.name || !formData.brand || !parsedPrice.amount) {
+      alert('Please fill in all required fields with a valid price');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const url = editingProduct
+        ? `/api/body-worn-camera-products?id=${editingProduct.id}`
+        : '/api/body-worn-camera-products';
+
+      const method = editingProduct ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: formData.name,
+          brand: formData.brand,
+          resolution: formData.resolution,
+          battery_life: formData.batteryLife,
+          storage: formData.storage,
+          hsn_code: formData.hsnCode || null,
+          price: parseFloat(parsedPrice.amount),
+          original_price: parseFloat(resolvedOriginal.amount),
+          price_note: parsedPrice.note || null,
+          image: formData.image,
+          specs: formData.specs.filter(spec => spec.trim() !== ''),
+          rating: parseFloat(formData.rating),
+          reviews: parseInt(formData.reviews),
+          is_active: formData.isActive
+        })
+      });
+
+      if (res.ok) {
+        fetchProducts();
+        handleCloseModal();
+        alert(editingProduct ? 'Product updated successfully!' : 'Product added successfully!');
+      } else {
+        const data = await res.json();
+        alert('Error: ' + data.error);
+      }
+    } catch (error) {
+      console.error('Error saving product:', error);
+      alert('Error saving product');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEdit = (product: Product) => {
+    setEditingProduct(product);
+    setFormData({
+      name: product.name,
+      brand: product.brand,
+      resolution: product.resolution,
+      batteryLife: product.batteryLife,
+      storage: product.storage,
+      hsnCode: product.hsnCode || '',
+      price: `${product.price}${product.priceNote ? ` ${product.priceNote}` : ''}`,
+      originalPrice: product.originalPrice.toString(),
+      priceNote: product.priceNote || '',
+      image: product.image,
+      specs: product.specs && product.specs.length > 0 ? product.specs : [''],
+      rating: product.rating.toString(),
+      reviews: product.reviews.toString(),
+      isActive: product.isActive
+    });
+    setImagePreview(product.image);
+    setIsModalOpen(true);
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!confirm('Are you sure you want to delete this product?')) return;
+
+    try {
+      const res = await fetch(`/api/body-worn-camera-products?id=${id}`, {
+        method: 'DELETE'
+      });
+
+      if (res.ok) {
+        fetchProducts();
+        alert('Product deleted successfully!');
+      } else {
+        alert('Error deleting product');
+      }
+    } catch (error) {
+      console.error('Error deleting product:', error);
+      alert('Error deleting product');
+    }
+  };
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setEditingProduct(null);
+    setImagePreview('');
+    setFormData({
+      name: '',
+      brand: '',
+    resolution: '1080P',
+    batteryLife: '8 Hours',
+    storage: '32GB',
+    hsnCode: '',
+      price: '',
+      originalPrice: '',
+    priceNote: '',
+      image: '',
+      specs: [''],
+      rating: '4.5',
+      reviews: '0',
+      isActive: true
+    });
+  };
+
+  return (
+    <div className="p-6">
+      <div className="flex flex-col gap-4 mb-6 sm:flex-row sm:justify-between sm:items-center">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Body-Worn Camera Products</h1>
+          <p className="text-gray-600 dark:text-gray-300 mt-1">Manage your Body-Worn Camera products</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <CategoryExcelUpload category="body-worn-camera" onUploaded={fetchProducts} />
+          <button
+            onClick={() => { setEditingProduct(null); setIsModalOpen(true); }}
+            className="bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 hover:bg-blue-700"
+          >
+            <Plus className="w-5 h-5" />
+            Add Product
+          </button>
+        </div>
+      </div>
+
+      {/* Products Table */}
+      <CategoryProductsTable products={products} onEdit={handleEdit} onDelete={handleDelete} />
+
+      {/* Add/Edit Modal */}
+      {isModalOpen && (
+        <CategoryProductForm
+          category="body-worn-camera"
+          product={editingProduct}
+          onClose={handleCloseModal}
+          onSaved={() => { handleCloseModal(); fetchProducts(); }}
+        />
+      )}
+    </div>
+  );
+}

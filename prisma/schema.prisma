@@ -1,0 +1,1589 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model accessories {
+  id            Int       @id @default(autoincrement())
+  name          String    @unique @db.VarChar(100)
+  price         Decimal   @db.Decimal(10, 2)
+  display_order Int?      @default(0)
+  is_active     Boolean?  @default(true)
+  created_at    DateTime? @default(now()) @db.Timestamp(6)
+}
+
+model account_transactions {
+  transaction_id   Int       @id @default(autoincrement())
+  transaction_type String    @db.VarChar(50)
+  order_id         Int?
+  dealer_id        Int?
+  amount           Decimal   @db.Decimal(12, 2)
+  payment_method   String?   @db.VarChar(50)
+  reference_number String?   @db.VarChar(100)
+  description      String?
+  transaction_date DateTime? @default(now()) @db.Timestamp(6)
+  created_by       Int?
+  created_at       DateTime? @default(now()) @db.Timestamp(6)
+  admins           admins?   @relation(fields: [created_by], references: [admin_id], onDelete: NoAction, onUpdate: NoAction)
+  dealers          dealers?  @relation(fields: [dealer_id], references: [dealer_id], onDelete: NoAction, onUpdate: NoAction)
+  orders           orders?   @relation(fields: [order_id], references: [order_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([transaction_date(sort: Desc)], map: "idx_transactions_date")
+  @@index([transaction_type], map: "idx_transactions_type")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model admin_stock_urgency_flags {
+  id              Int              @id @default(autoincrement())
+  dealer_id       Int?
+  product_id      Int?
+  flag_type       String           @db.VarChar(30)
+  note            String?
+  flagged_by      String?          @default("admin") @db.VarChar(100)
+  flagged_at      DateTime?        @default(now()) @db.Timestamp(6)
+  resolved_at     DateTime?        @db.Timestamp(6)
+  is_active       Boolean?         @default(true)
+  dealers         dealers?         @relation(fields: [dealer_id], references: [dealer_id], onDelete: Cascade, onUpdate: NoAction)
+  dealer_products dealer_products? @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([dealer_id, product_id])
+  @@index([is_active], map: "idx_urgency_flags_active")
+  @@index([dealer_id], map: "idx_urgency_flags_dealer")
+  @@index([product_id], map: "idx_urgency_flags_product")
+}
+
+model admins {
+  admin_id                 Int                        @id @default(autoincrement())
+  username                 String                     @unique @db.VarChar(50)
+  email                    String                     @unique @db.VarChar(100)
+  password_hash            String                     @db.VarChar(255)
+  role                     String?                    @default("admin") @db.VarChar(50)
+  is_active                Boolean?                   @default(true)
+  created_at               DateTime?                  @default(now()) @db.Timestamp(6)
+  account_transactions     account_transactions[]
+  district_users           district_users[]
+  order_assignment_history order_assignment_history[]
+  order_status_history     order_status_history[]
+  orders                   orders[]
+}
+
+model amc_calls {
+  amc_id             Int       @id @default(autoincrement())
+  call_type          String    @db.VarChar(50)
+  order_id           Int?
+  customer_name      String    @db.VarChar(100)
+  customer_phone     String    @db.VarChar(15)
+  address            String
+  issue_description  String
+  status             String?   @default("Pending") @db.VarChar(50)
+  assigned_dealer_id Int?
+  scheduled_date     DateTime? @db.Timestamp(6)
+  resolution_date    DateTime? @db.Timestamp(6)
+  service_charges    Decimal?  @default(0) @db.Decimal(10, 2)
+  payment_status     String?   @default("Pending") @db.VarChar(50)
+  technician_notes   String?
+  created_at         DateTime? @default(now()) @db.Timestamp(6)
+  dealers            dealers?  @relation(fields: [assigned_dealer_id], references: [dealer_id], onDelete: NoAction, onUpdate: NoAction)
+  orders             orders?   @relation(fields: [order_id], references: [order_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([customer_phone], map: "idx_amc_customer_phone")
+  @@index([status], map: "idx_amc_status")
+}
+
+model amc_pricing {
+  id               Int       @id @default(autoincrement())
+  amc_type         String    @db.VarChar(50)
+  duration         Int
+  price_per_camera Decimal   @db.Decimal(10, 2)
+  description      String?
+  is_active        Boolean?  @default(true)
+  created_at       DateTime? @default(now()) @db.Timestamp(6)
+
+  @@unique([amc_type, duration])
+}
+
+model body_worn_camera_products {
+  id                Int       @id @default(autoincrement())
+  name              String    @db.VarChar(255)
+  brand             String    @db.VarChar(100)
+  resolution        String    @db.VarChar(20)
+  battery_life      String?   @db.VarChar(50)
+  storage           String?   @db.VarChar(50)
+  price             Decimal   @db.Decimal(10, 2)
+  original_price    Decimal   @db.Decimal(10, 2)
+  image             String?
+  specs             String[]
+  rating            Decimal?  @default(4.5) @db.Decimal(2, 1)
+  reviews           Int?      @default(0)
+  is_active         Boolean?  @default(true)
+  created_at        DateTime? @default(now()) @db.Timestamp(6)
+  updated_at        DateTime? @default(now()) @db.Timestamp(6)
+  price_note        String?
+  hsn_code          String?   @db.VarChar(64)
+  product_code      String?   @db.VarChar(50)
+  description       String?
+  sale_price_ex_gst Decimal?  @default(0) @db.Decimal(10, 2)
+
+  @@index([is_active], map: "idx_body_worn_camera_active")
+  @@index([brand], map: "idx_body_worn_camera_brand")
+}
+
+model bpo_call_logs {
+  call_id        Int       @id @default(autoincrement())
+  bpo_user_id    Int
+  customer_name  String    @db.VarChar(160)
+  customer_phone String    @db.VarChar(30)
+  call_status    String    @default("connected") @db.VarChar(30)
+  call_notes     String?
+  follow_up_at   DateTime? @db.Timestamp(6)
+  created_at     DateTime  @default(now()) @db.Timestamp(6)
+  updated_at     DateTime  @default(now()) @db.Timestamp(6)
+  bpo_users      bpo_users @relation(fields: [bpo_user_id], references: [bpo_user_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([created_at(sort: Desc)], map: "idx_bpo_call_logs_created_at")
+  @@index([bpo_user_id], map: "idx_bpo_call_logs_user_id")
+}
+
+model bpo_profiles {
+  profile_id   Int       @id @default(autoincrement())
+  bpo_user_id  Int       @unique
+  location     String?
+  phone_number String?   @db.VarChar(30)
+  designation  String?   @db.VarChar(120)
+  notes        String?
+  updated_at   DateTime  @default(now()) @db.Timestamp(6)
+  created_at   DateTime  @default(now()) @db.Timestamp(6)
+  bpo_users    bpo_users @relation(fields: [bpo_user_id], references: [bpo_user_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([bpo_user_id], map: "idx_bpo_profiles_user_id")
+}
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model bpo_users {
+  bpo_user_id   Int             @id @default(autoincrement())
+  full_name     String          @db.VarChar(120)
+  email         String          @unique @db.VarChar(160)
+  password_hash String
+  is_active     Boolean         @default(true)
+  created_at    DateTime        @default(now()) @db.Timestamp(6)
+  updated_at    DateTime        @default(now()) @db.Timestamp(6)
+  bpo_unique_id String?         @default(dbgenerated("('BPO'::text || lpad((nextval('bpo_unique_id_seq'::regclass))::text, 3, '0'::text))")) @db.VarChar(20)
+  bpo_call_logs bpo_call_logs[]
+  bpo_profiles  bpo_profiles?
+}
+
+model brand_camera_type_pricing {
+  id             Int          @id @default(autoincrement())
+  brand_id       Int
+  camera_type_id Int
+  price          Decimal?     @default(0) @db.Decimal(10, 2)
+  created_at     DateTime?    @default(now()) @db.Timestamp(6)
+  updated_at     DateTime?    @default(now()) @db.Timestamp(6)
+  brands         brands       @relation(fields: [brand_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  camera_types   camera_types @relation(fields: [camera_type_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([brand_id, camera_type_id])
+  @@index([brand_id], map: "idx_brand_camera_type_pricing_brand")
+  @@index([camera_type_id], map: "idx_brand_camera_type_pricing_camera_type")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model brands {
+  id                        Int                         @id @default(autoincrement())
+  name                      String                      @unique @db.VarChar(100)
+  display_order             Int?                        @default(0)
+  is_active                 Boolean?                    @default(true)
+  created_at                DateTime?                   @default(now()) @db.Timestamp(6)
+  ip_price                  Decimal?                    @default(0) @db.Decimal(10, 2)
+  hd_price                  Decimal?                    @default(0) @db.Decimal(10, 2)
+  image_url                 String?
+  search_vector             Unsupported("tsvector")?    @default(dbgenerated("to_tsvector('english'::regconfig, (COALESCE(name, ''::character varying))::text)"))
+  brand_camera_type_pricing brand_camera_type_pricing[]
+  camera_pricing            camera_pricing[]
+
+  @@index([name(ops: raw("gin_trgm_ops"))], map: "idx_brands_name_trgm", type: Gin)
+  @@index([search_vector], map: "idx_brands_search_vector", type: Gin)
+}
+
+model cable_options {
+  id            Int       @id @default(autoincrement())
+  name          String    @db.VarChar(100)
+  cable_type    String    @db.VarChar(50)
+  length        String    @db.VarChar(50)
+  price         Decimal   @db.Decimal(10, 2)
+  display_order Int?      @default(0)
+  is_active     Boolean?  @default(true)
+  created_at    DateTime? @default(now()) @db.Timestamp(6)
+}
+
+model cable_options_pricing {
+  id             Int           @id @default(autoincrement())
+  cable_type     String        @db.VarChar(100)
+  cable_name     String        @db.VarChar(200)
+  length         String?       @db.VarChar(50)
+  price          Decimal       @db.Decimal(10, 2)
+  camera_type_id Int?
+  is_active      Boolean?      @default(true)
+  display_order  Int?          @default(0)
+  created_at     DateTime?     @default(now()) @db.Timestamp(6)
+  camera_types   camera_types? @relation(fields: [camera_type_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model camera_pricing {
+  id                Int                @id @default(autoincrement())
+  camera_type_id    Int?
+  brand_id          Int?
+  pixel_id          Int?
+  tech_type_id      Int?
+  model_number      String?            @db.VarChar(100)
+  shape             String?            @db.VarChar(50)
+  ir_distance       String?            @db.VarChar(50)
+  specifications    String?
+  warranty          String?            @default("2 years Warranty") @db.VarChar(100)
+  price             Decimal            @db.Decimal(10, 2)
+  is_active         Boolean?           @default(true)
+  display_order     Int?               @default(0)
+  created_at        DateTime?          @default(now()) @db.Timestamp(6)
+  updated_at        DateTime?          @default(now()) @db.Timestamp(6)
+  brands            brands?            @relation(fields: [brand_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  camera_types      camera_types?      @relation(fields: [camera_type_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  pixel_options     pixel_options?     @relation(fields: [pixel_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  camera_tech_types camera_tech_types? @relation(fields: [tech_type_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model camera_tech_types {
+  id             Int              @id @default(autoincrement())
+  name           String           @unique @db.VarChar(100)
+  camera_type    String           @db.VarChar(50)
+  location       String           @db.VarChar(50)
+  base_price     Decimal          @db.Decimal(10, 2)
+  display_order  Int?             @default(0)
+  is_active      Boolean?         @default(true)
+  created_at     DateTime?        @default(now()) @db.Timestamp(6)
+  hd_price       Decimal?         @default(0) @db.Decimal(10, 2)
+  ip_price       Decimal?         @default(0) @db.Decimal(10, 2)
+  camera_pricing camera_pricing[]
+}
+
+model camera_types {
+  id                        Int                         @id @default(autoincrement())
+  name                      String                      @unique @db.VarChar(100)
+  display_order             Int?                        @default(0)
+  is_active                 Boolean?                    @default(true)
+  created_at                DateTime?                   @default(now()) @db.Timestamp(6)
+  price                     Decimal?                    @default(0) @db.Decimal(10, 2)
+  ip_price                  Decimal?                    @default(0) @db.Decimal(10, 2)
+  fourk_price               Decimal?                    @default(0) @db.Decimal(10, 2)
+  brand_camera_type_pricing brand_camera_type_pricing[]
+  cable_options_pricing     cable_options_pricing[]
+  camera_pricing            camera_pricing[]
+}
+
+model channel_options {
+  id            Int       @id @default(autoincrement())
+  channel_count Int       @unique
+  features      Json?
+  display_order Int?      @default(0)
+  is_active     Boolean?  @default(true)
+  created_at    DateTime? @default(now()) @db.Timestamp(6)
+  price         Decimal?  @default(0) @db.Decimal(10, 2)
+}
+
+model combo_offers {
+  combo_id              Int       @id @default(autoincrement())
+  combo_name            String    @db.VarChar(200)
+  combo_code            String    @unique @db.VarChar(50)
+  description           String?
+  camera_type           String?   @db.VarChar(10)
+  brand                 String?   @db.VarChar(50)
+  channels              Int?
+  indoor_cameras        Int?      @default(0)
+  outdoor_cameras       Int?      @default(0)
+  storage_size          String?   @db.VarChar(20)
+  includes_cable        Boolean?  @default(false)
+  includes_accessories  Boolean?  @default(false)
+  includes_installation Boolean?  @default(false)
+  original_price        Decimal?  @db.Decimal(10, 2)
+  combo_price           Decimal?  @db.Decimal(10, 2)
+  discount_percentage   Decimal?  @db.Decimal(5, 2)
+  is_active             Boolean?  @default(true)
+  valid_from            DateTime? @db.Timestamp(6)
+  valid_to              DateTime? @db.Timestamp(6)
+  created_at            DateTime? @default(now()) @db.Timestamp(6)
+  orders                orders[]
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model custom_product_columns {
+  id               Int       @id @default(autoincrement())
+  column_name      String    @unique @db.VarChar(100)
+  display_name     String    @db.VarChar(200)
+  field_type       String    @db.VarChar(50)
+  options          Json?
+  placeholder      String?   @db.VarChar(200)
+  is_required      Boolean?  @default(false)
+  validation_rules Json?
+  display_order    Int?      @default(0)
+  is_active        Boolean?  @default(true)
+  created_by       String?   @db.VarChar(100)
+  created_at       DateTime? @default(now()) @db.Timestamp(6)
+  updated_at       DateTime? @default(now()) @db.Timestamp(6)
+
+  @@index([display_order, is_active], map: "idx_custom_columns_order")
+}
+
+model customer_invoice_numbers {
+  id             Int       @id @default(autoincrement())
+  order_id       Int       @unique
+  fiscal_year    String    @db.VarChar(4)
+  serial         Int
+  invoice_number String    @unique @db.VarChar(30)
+  created_at     DateTime? @default(now()) @db.Timestamp(6)
+  orders         orders    @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([fiscal_year, serial], map: "idx_customer_invoice_numbers_year_serial")
+}
+
+model customer_leads {
+  lead_id       Int       @id @default(autoincrement())
+  customer_name String    @db.VarChar(100)
+  phone_number  String?   @db.VarChar(15)
+  pincode       String    @db.VarChar(10)
+  location      String?   @db.VarChar(200)
+  requirements  Json?
+  total_price   Decimal?  @db.Decimal(10, 2)
+  status        String?   @default("Pending Call") @db.VarChar(20)
+  created_at    DateTime? @default(now()) @db.Timestamp(6)
+
+  @@index([pincode], map: "idx_customer_leads_pincode")
+  @@index([status], map: "idx_customer_leads_status")
+}
+
+model customer_otp_verification {
+  id          Int       @id @default(autoincrement())
+  email       String    @db.VarChar(255)
+  otp_code    String    @db.VarChar(6)
+  is_verified Boolean?  @default(false)
+  verified_at DateTime? @db.Timestamp(6)
+  expires_at  DateTime  @db.Timestamp(6)
+  attempts    Int?      @default(0)
+  created_at  DateTime? @default(now()) @db.Timestamp(6)
+  updated_at  DateTime? @default(now()) @db.Timestamp(6)
+
+  @@index([email], map: "idx_customer_otp_email")
+  @@index([expires_at], map: "idx_customer_otp_expires")
+  @@index([is_verified], map: "idx_customer_otp_verified")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model customers {
+  customer_id                                                                 Int                     @id @default(autoincrement())
+  full_name                                                                   String                  @db.VarChar(100)
+  email                                                                       String                  @unique @db.VarChar(100)
+  phone_number                                                                String                  @db.VarChar(15)
+  password_hash                                                               String                  @db.VarChar(255)
+  created_at                                                                  DateTime?               @default(now()) @db.Timestamp(6)
+  address                                                                     String?
+  pincode                                                                     String?                 @db.VarChar(10)
+  is_active                                                                   Boolean?                @default(true)
+  email_verified                                                              Boolean?                @default(false)
+  updated_at                                                                  DateTime?               @default(now()) @db.Timestamp(6)
+  referral_id                                                                 String?                 @unique @db.VarChar(20)
+  reward_points                                                               Decimal?                @default(0) @db.Decimal(10, 2)
+  first_order_completed                                                       Boolean?                @default(false)
+  mystery_box_claimed                                                         Boolean?                @default(false)
+  orders                                                                      orders[]
+  referral_transactions_referral_transactions_referred_customer_idTocustomers referral_transactions?  @relation("referral_transactions_referred_customer_idTocustomers")
+  referral_transactions_referral_transactions_referrer_customer_idTocustomers referral_transactions[] @relation("referral_transactions_referrer_customer_idTocustomers")
+  support_tickets                                                             support_tickets[]
+
+  @@index([email], map: "idx_customers_email")
+  @@index([phone_number], map: "idx_customers_phone")
+  @@index([referral_id], map: "idx_customers_referral_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model dealer_auto_alert_history {
+  id                   Int                   @id @default(autoincrement())
+  dealer_id            Int?
+  alert_type           String                @db.VarChar(50)
+  days_since_update    Int
+  low_stock_count      Int?                  @default(0)
+  out_of_stock_count   Int?                  @default(0)
+  alert_sent_at        DateTime?             @default(now()) @db.Timestamp(6)
+  notification_id      Int?
+  email_sent           Boolean?              @default(false)
+  created_at           DateTime?             @default(now()) @db.Timestamp(6)
+  dealers              dealers?              @relation(fields: [dealer_id], references: [dealer_id], onDelete: Cascade, onUpdate: NoAction)
+  dealer_notifications dealer_notifications? @relation(fields: [notification_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([alert_sent_at(sort: Desc)], map: "idx_auto_alert_date")
+  @@index([dealer_id], map: "idx_auto_alert_dealer")
+  @@index([dealer_id, alert_sent_at(sort: Desc)], map: "idx_auto_alert_dealer_date")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model dealer_inventory {
+  id                    Int              @id @default(autoincrement())
+  dealer_id             Int?
+  product_id            Int?
+  quantity_purchased    Int?             @default(0)
+  quantity_sold         Int?             @default(0)
+  quantity_available    Int?             @default(0)
+  last_purchase_date    DateTime?        @db.Timestamp(6)
+  last_sale_date        DateTime?        @db.Timestamp(6)
+  created_at            DateTime?        @default(now()) @db.Timestamp(6)
+  updated_at            DateTime?        @default(now()) @db.Timestamp(6)
+  total_purchased       Int?             @default(0)
+  total_sold            Int?             @default(0)
+  company               String?          @db.VarChar(100)
+  segment               String?          @db.VarChar(100)
+  model_number          String?          @db.VarChar(100)
+  product_type          String?          @db.VarChar(100)
+  description           String?
+  dealer_purchase_price Decimal?         @db.Decimal(10, 2)
+  dealer_sale_price     Decimal?         @db.Decimal(10, 2)
+  purchase_source       String?          @default("protechtur") @db.VarChar(20)
+  dealers               dealers?         @relation(fields: [dealer_id], references: [dealer_id], onDelete: Cascade, onUpdate: NoAction)
+  dealer_products       dealer_products? @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([dealer_id, product_id])
+  @@index([quantity_available], map: "idx_dealer_inventory_available")
+  @@index([dealer_id], map: "idx_dealer_inventory_dealer")
+  @@index([product_id], map: "idx_dealer_inventory_product")
+  @@index([total_purchased, total_sold], map: "idx_dealer_inventory_totals")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model dealer_notifications {
+  id                        Int                         @id @default(autoincrement())
+  dealer_id                 Int?
+  title                     String                      @db.VarChar(255)
+  message                   String
+  type                      String?                     @default("info") @db.VarChar(50)
+  priority                  String?                     @default("normal") @db.VarChar(20)
+  is_read                   Boolean?                    @default(false)
+  sent_via_email            Boolean?                    @default(false)
+  email_sent_at             DateTime?                   @db.Timestamp(6)
+  created_by                String?                     @default("admin") @db.VarChar(50)
+  created_at                DateTime?                   @default(now()) @db.Timestamp(6)
+  read_at                   DateTime?                   @db.Timestamp(6)
+  dealer_auto_alert_history dealer_auto_alert_history[]
+  dealers                   dealers?                    @relation(fields: [dealer_id], references: [dealer_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([created_at(sort: Desc)], map: "idx_notifications_date")
+  @@index([dealer_id], map: "idx_notifications_dealer")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model dealer_order_requests {
+  id                     Int       @id @default(autoincrement())
+  order_id               Int?
+  dealer_id              Int?
+  request_sequence       Int
+  request_status         String?   @default("pending") @db.VarChar(50)
+  stock_verified         Boolean?  @default(false)
+  stock_available        Boolean?  @default(false)
+  stock_check_details    Json?
+  requested_at           DateTime? @default(now()) @db.Timestamp(6)
+  response_deadline      DateTime? @db.Timestamp(6)
+  responded_at           DateTime? @db.Timestamp(6)
+  accepted_at            DateTime? @db.Timestamp(6)
+  expired_at             DateTime? @db.Timestamp(6)
+  dealer_notes           String?
+  decline_reason         String?   @db.VarChar(255)
+  dealer_distance_km     Decimal?  @db.Decimal(10, 2)
+  customer_pincode       String?   @db.VarChar(10)
+  dealer_service_pin     String?   @db.VarChar(10)
+  created_at             DateTime? @default(now()) @db.Timestamp(6)
+  updated_at             DateTime? @default(now()) @db.Timestamp(6)
+  assignment_expiry_time DateTime? @db.Timestamp(6)
+  dealers                dealers?  @relation(fields: [dealer_id], references: [dealer_id], onDelete: Cascade, onUpdate: NoAction)
+  orders                 orders?   @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([order_id, dealer_id])
+  @@index([response_deadline], map: "idx_dealer_requests_deadline")
+  @@index([dealer_id], map: "idx_dealer_requests_dealer")
+  @@index([order_id], map: "idx_dealer_requests_order")
+  @@index([order_id, request_sequence], map: "idx_dealer_requests_sequence")
+  @@index([request_status], map: "idx_dealer_requests_status")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model dealer_pricing_upload_log {
+  id                 Int       @id @default(autoincrement())
+  uploaded_by        String    @db.VarChar(100)
+  file_name          String    @db.VarChar(255)
+  total_records      Int?      @default(0)
+  successful_records Int?      @default(0)
+  failed_records     Int?      @default(0)
+  error_details      String?
+  upload_status      String?   @default("processing") @db.VarChar(50)
+  created_at         DateTime? @default(now()) @db.Timestamp(6)
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model dealer_product_price_history {
+  id                 Int              @id @default(autoincrement())
+  product_id         Int?
+  old_purchase_price Decimal?         @db.Decimal(10, 2)
+  new_purchase_price Decimal?         @db.Decimal(10, 2)
+  old_sale_price     Decimal?         @db.Decimal(10, 2)
+  new_sale_price     Decimal?         @db.Decimal(10, 2)
+  changed_by         String?          @db.VarChar(100)
+  change_type        String?          @db.VarChar(50)
+  change_details     String?
+  created_at         DateTime?        @default(now()) @db.Timestamp(6)
+  dealer_products    dealer_products? @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model dealer_products {
+  id                           Int                            @id @default(autoincrement())
+  company                      String                         @db.VarChar(100)
+  segment                      String                         @db.VarChar(100)
+  model_number                 String                         @unique @db.VarChar(200)
+  product_type                 String                         @db.VarChar(100)
+  description                  String?
+  specifications               String?
+  base_price                   Decimal                        @default(0) @db.Decimal(10, 2)
+  dealer_purchase_price        Decimal                        @default(0) @db.Decimal(10, 2)
+  dealer_sale_price            Decimal                        @default(0) @db.Decimal(10, 2)
+  in_stock                     Boolean?                       @default(true)
+  stock_quantity               Int?                           @default(0)
+  is_active                    Boolean?                       @default(true)
+  created_at                   DateTime?                      @default(now()) @db.Timestamp(6)
+  updated_at                   DateTime?                      @default(now()) @db.Timestamp(6)
+  purchase_percentage          Decimal?                       @default(0) @db.Decimal(5, 2)
+  sale_percentage              Decimal?                       @default(0) @db.Decimal(5, 2)
+  custom_fields                Json?                          @default("{}")
+  image_url                    String?
+  original_price               Decimal?                       @db.Decimal(10, 2)
+  manual_sold                  Int                            @default(0)
+  price_note                   String?
+  tags                         String?
+  search_vector                Unsupported("tsvector")?       @default(dbgenerated("(((((((setweight(to_tsvector('english'::regconfig, (COALESCE(model_number, ''::character varying))::text), 'A'::\"char\") || setweight(to_tsvector('english'::regconfig, (COALESCE(company, ''::character varying))::text), 'B'::\"char\")) || setweight(to_tsvector('english'::regconfig, (COALESCE(segment, ''::character varying))::text), 'B'::\"char\")) || setweight(to_tsvector('english'::regconfig, (COALESCE(product_type, ''::character varying))::text), 'C'::\"char\")) || setweight(to_tsvector('english'::regconfig, COALESCE(description, ''::text)), 'C'::\"char\")) || setweight(to_tsvector('english'::regconfig, COALESCE(price_note, ''::text)), 'C'::\"char\")) || setweight(to_tsvector('english'::regconfig, COALESCE(tags, ''::text)), 'C'::\"char\")) || setweight(to_tsvector('english'::regconfig, COALESCE(specifications, ''::text)), 'D'::\"char\"))"))
+  product_code                 String?                        @db.VarChar(50)
+  hsn_code                     String?                        @db.VarChar(50)
+  sale_to_dealer_ex_gst        Decimal?                       @db.Decimal(12, 2)
+  sale_to_dealer_with_gst      Decimal?                       @db.Decimal(12, 2)
+  pur_from_dealer_ex_gst       Decimal?                       @db.Decimal(12, 2)
+  pur_from_dealer_with_gst     Decimal?                       @db.Decimal(12, 2)
+  admin_stock_urgency_flags    admin_stock_urgency_flags[]
+  dealer_inventory             dealer_inventory[]
+  dealer_product_price_history dealer_product_price_history[]
+  dealer_proforma_items        dealer_proforma_items[]
+  dealer_stock_alert_state     dealer_stock_alert_state[]
+  dealer_stock_updates         dealer_stock_updates[]
+  dealer_transaction_items     dealer_transaction_items[]
+  homepage_bestseller_products homepage_bestseller_products[]
+
+  @@index([is_active], map: "idx_dealer_products_active")
+  @@index([company], map: "idx_dealer_products_company")
+  @@index([custom_fields], map: "idx_dealer_products_custom_fields", type: Gin)
+  @@index([model_number], map: "idx_dealer_products_model")
+  @@index([segment], map: "idx_dealer_products_segment")
+  @@index([product_type], map: "idx_dealer_products_type")
+  @@index([company(ops: raw("gin_trgm_ops"))], map: "idx_dealer_products_company_trgm", type: Gin)
+  @@index([is_active], map: "idx_dealer_products_is_active")
+  @@index([model_number(ops: raw("gin_trgm_ops"))], map: "idx_dealer_products_model_trgm", type: Gin)
+  @@index([search_vector], map: "idx_dealer_products_search_vector", type: Gin)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model dealer_proforma_item_allocations {
+  id                    Int                   @id @default(autoincrement())
+  proforma_id           Int
+  proforma_item_id      Int
+  selection_percentage  Int
+  allocated_quantity    Decimal               @default(0) @db.Decimal(12, 2)
+  rate                  Decimal               @default(0) @db.Decimal(14, 2)
+  amount                Decimal               @default(0) @db.Decimal(14, 2)
+  created_by            String?               @default("dealer") @db.VarChar(50)
+  created_at            DateTime?             @default(now()) @db.Timestamp(6)
+  dealer_proformas      dealer_proformas      @relation(fields: [proforma_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  dealer_proforma_items dealer_proforma_items @relation(fields: [proforma_item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([proforma_item_id, selection_percentage], map: "dealer_proforma_item_allocati_proforma_item_id_selection_pe_key")
+}
+
+model dealer_proforma_items {
+  id                               Int                                @id @default(autoincrement())
+  proforma_id                      Int?
+  product_id                       Int?
+  product_name                     String                             @db.VarChar(200)
+  description                      String?
+  sale_date                        DateTime?                          @db.Date
+  quantity                         Decimal                            @default(1) @db.Decimal(10, 2)
+  rate                             Decimal                            @default(0) @db.Decimal(10, 2)
+  amount                           Decimal                            @default(0) @db.Decimal(12, 2)
+  created_at                       DateTime?                          @default(now()) @db.Timestamp(6)
+  dealer_proforma_item_allocations dealer_proforma_item_allocations[]
+  dealer_products                  dealer_products?                   @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  dealer_proformas                 dealer_proformas?                  @relation(fields: [proforma_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([product_id], map: "idx_proforma_items_product")
+  @@index([proforma_id], map: "idx_proforma_items_proforma")
+}
+
+model dealer_proformas {
+  id                               Int                                @id @default(autoincrement())
+  dealer_id                        Int?
+  proforma_number                  String                             @unique @db.VarChar(100)
+  period_start                     DateTime                           @db.Date
+  period_end                       DateTime                           @db.Date
+  sub_total                        Decimal                            @default(0) @db.Decimal(12, 2)
+  tax_rate                         Decimal                            @default(5.00) @db.Decimal(5, 2)
+  tax_amount                       Decimal                            @default(0) @db.Decimal(12, 2)
+  total_amount                     Decimal                            @default(0) @db.Decimal(12, 2)
+  status                           String?                            @default("draft") @db.VarChar(30)
+  generated_by                     String?                            @default("admin") @db.VarChar(50)
+  dealer_notes                     String?
+  admin_notes                      String?
+  sent_to_email                    String?                            @db.VarChar(255)
+  sent_at                          DateTime?                          @db.Timestamp(6)
+  finalized_at                     DateTime?                          @db.Timestamp(6)
+  created_at                       DateTime?                          @default(now()) @db.Timestamp(6)
+  updated_at                       DateTime?                          @default(now()) @db.Timestamp(6)
+  dealer_proforma_item_allocations dealer_proforma_item_allocations[]
+  dealer_proforma_items            dealer_proforma_items[]
+  dealers                          dealers?                           @relation(fields: [dealer_id], references: [dealer_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([dealer_id], map: "idx_dealer_proformas_dealer")
+  @@index([period_start, period_end], map: "idx_dealer_proformas_period")
+  @@index([status], map: "idx_dealer_proformas_status")
+}
+
+model dealer_rewards {
+  reward_id             Int       @id @default(autoincrement())
+  dealer_id             Int       @unique
+  total_points          Int?      @default(0)
+  total_gifts_redeemed  Int?      @default(0)
+  last_gift_redeemed_at DateTime? @db.Timestamp(6)
+  created_at            DateTime? @default(now()) @db.Timestamp(6)
+  updated_at            DateTime? @default(now()) @db.Timestamp(6)
+  dealers               dealers   @relation(fields: [dealer_id], references: [dealer_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_dealer_rewards_dealer")
+
+  @@index([total_points(sort: Desc)], map: "idx_dealer_rewards_points")
+}
+
+model dealer_stock_alert_state {
+  dealer_id       Int
+  product_id      Int
+  current_state   String          @default("normal") @db.VarChar(20)
+  updated_at      DateTime?       @default(now()) @db.Timestamp(6)
+  dealers         dealers         @relation(fields: [dealer_id], references: [dealer_id], onDelete: Cascade, onUpdate: NoAction)
+  dealer_products dealer_products @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([dealer_id, product_id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model dealer_stock_updates {
+  id                Int              @id @default(autoincrement())
+  dealer_id         Int?
+  product_id        Int?
+  previous_quantity Int?             @default(0)
+  new_quantity      Int?             @default(0)
+  quantity_change   Int?             @default(0)
+  update_type       String           @db.VarChar(20)
+  notes             String?
+  updated_at        DateTime?        @default(now()) @db.Timestamp(6)
+  dealers           dealers?         @relation(fields: [dealer_id], references: [dealer_id], onDelete: Cascade, onUpdate: NoAction)
+  dealer_products   dealer_products? @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([updated_at(sort: Desc)], map: "idx_stock_updates_date")
+  @@index([dealer_id], map: "idx_stock_updates_dealer")
+  @@index([dealer_id, updated_at(sort: Desc)], map: "idx_stock_updates_dealer_date")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model dealer_transaction_items {
+  id                  Int                  @id @default(autoincrement())
+  transaction_id      Int?
+  product_id          Int?
+  product_name        String               @db.VarChar(200)
+  model_number        String               @db.VarChar(200)
+  quantity            Int                  @default(1)
+  unit_price          Decimal              @db.Decimal(10, 2)
+  total_price         Decimal              @db.Decimal(12, 2)
+  created_at          DateTime?            @default(now()) @db.Timestamp(6)
+  purchase_source     String?              @default("protechtur") @db.VarChar(20)
+  dealer_products     dealer_products?     @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  dealer_transactions dealer_transactions? @relation(fields: [transaction_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([product_id], map: "idx_transaction_items_product")
+  @@index([transaction_id], map: "idx_transaction_items_transaction")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model dealer_transactions {
+  id                       Int                        @id @default(autoincrement())
+  dealer_id                Int?
+  transaction_type         String                     @db.VarChar(20)
+  transaction_date         DateTime?                  @default(now()) @db.Timestamp(6)
+  invoice_number           String                     @unique @db.VarChar(100)
+  total_amount             Decimal                    @default(0) @db.Decimal(12, 2)
+  gst_amount               Decimal?                   @default(0) @db.Decimal(12, 2)
+  final_amount             Decimal                    @default(0) @db.Decimal(12, 2)
+  payment_status           String?                    @default("pending") @db.VarChar(50)
+  payment_method           String?                    @db.VarChar(50)
+  notes                    String?
+  created_at               DateTime?                  @default(now()) @db.Timestamp(6)
+  updated_at               DateTime?                  @default(now()) @db.Timestamp(6)
+  razorpay_order_id        String?                    @db.VarChar(255)
+  razorpay_payment_id      String?                    @db.VarChar(255)
+  razorpay_signature       String?                    @db.VarChar(255)
+  is_draft                 Boolean?                   @default(true)
+  is_finalized             Boolean?                   @default(false)
+  finalized_at             DateTime?                  @db.Timestamp(6)
+  version                  Int?                       @default(1)
+  previous_version_id      Int?
+  updated_by               String?                    @default("dealer") @db.VarChar(50)
+  purchase_source          String?                    @default("protechtur") @db.VarChar(20)
+  dealer_transaction_items dealer_transaction_items[]
+  dealers                  dealers?                   @relation(fields: [dealer_id], references: [dealer_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([transaction_date], map: "idx_dealer_transactions_date")
+  @@index([dealer_id], map: "idx_dealer_transactions_dealer")
+  @@index([dealer_id, is_draft], map: "idx_dealer_transactions_draft")
+  @@index([dealer_id, is_finalized], map: "idx_dealer_transactions_finalized")
+  @@index([invoice_number], map: "idx_dealer_transactions_invoice")
+  @@index([invoice_number], map: "idx_dealer_transactions_invoice_number")
+  @@index([razorpay_order_id], map: "idx_dealer_transactions_order")
+  @@index([razorpay_payment_id], map: "idx_dealer_transactions_payment")
+  @@index([payment_status], map: "idx_dealer_transactions_payment_status")
+  @@index([razorpay_order_id], map: "idx_dealer_transactions_razorpay_order")
+  @@index([transaction_type], map: "idx_dealer_transactions_type")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model dealers {
+  dealer_id                         Int                                 @id @default(autoincrement())
+  full_name                         String                              @db.VarChar(100)
+  email                             String                              @db.VarChar(100)
+  phone_number                      String                              @db.VarChar(15)
+  business_name                     String?                             @db.VarChar(200)
+  business_address                  String?
+  gstin                             String?                             @db.VarChar(50)
+  registration_number               String?                             @db.VarChar(50)
+  service_pin                       String?                             @db.VarChar(6)
+  location                          String?                             @db.VarChar(200)
+  password_hash                     String                              @db.VarChar(255)
+  status                            String?                             @default("Pending Approval") @db.VarChar(50)
+  rating                            Decimal?                            @default(0.00) @db.Decimal(3, 2)
+  completed_jobs                    Int?                                @default(0)
+  created_at                        DateTime?                           @default(now()) @db.Timestamp(6)
+  serviceable_pincodes              String?
+  latitude                          Decimal?                            @db.Decimal(10, 8)
+  longitude                         Decimal?                            @db.Decimal(11, 8)
+  district                          String?                             @db.VarChar(100)
+  state                             String?                             @db.VarChar(100)
+  pincode                           String?                             @db.VarChar(10)
+  unique_dealer_id                  String?                             @unique @db.VarChar(20)
+  account_transactions              account_transactions[]
+  admin_stock_urgency_flags         admin_stock_urgency_flags[]
+  amc_calls                         amc_calls[]
+  dealer_auto_alert_history         dealer_auto_alert_history[]
+  dealer_inventory                  dealer_inventory[]
+  dealer_notifications              dealer_notifications[]
+  dealer_order_requests             dealer_order_requests[]
+  dealer_proformas                  dealer_proformas[]
+  dealer_rewards                    dealer_rewards?
+  dealer_stock_alert_state          dealer_stock_alert_state[]
+  dealer_stock_updates              dealer_stock_updates[]
+  dealer_transactions               dealer_transactions[]
+  order_allocation_log              order_allocation_log[]
+  order_assignment_history          order_assignment_history[]
+  order_status_history              order_status_history[]
+  orders                            orders[]
+  reward_transactions               reward_transactions[]
+  service_requests                  service_requests[]
+  support_ticket_dealer_assignments support_ticket_dealer_assignments[]
+  support_tickets                   support_tickets[]
+
+  @@index([latitude, longitude], map: "idx_dealers_coordinates")
+  @@index([district], map: "idx_dealers_district")
+  @@index([email], map: "idx_dealers_email")
+  @@index([state], map: "idx_dealers_state")
+  @@index([status], map: "idx_dealers_status")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model district_user_activity_log {
+  log_id           Int             @id @default(autoincrement())
+  district_user_id Int?
+  activity_type    String          @db.VarChar(50)
+  description      String?
+  metadata         Json?
+  ip_address       String?         @db.VarChar(45)
+  created_at       DateTime?       @default(now()) @db.Timestamp(6)
+  district_users   district_users? @relation(fields: [district_user_id], references: [district_user_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([district_user_id], map: "idx_district_activity_user")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model district_users {
+  district_user_id           Int                          @id @default(autoincrement())
+  username                   String                       @unique @db.VarChar(50)
+  email                      String                       @unique @db.VarChar(100)
+  password_hash              String                       @db.VarChar(255)
+  full_name                  String                       @db.VarChar(100)
+  phone_number               String?                      @db.VarChar(15)
+  district                   String                       @db.VarChar(100)
+  state                      String                       @db.VarChar(100)
+  is_active                  Boolean?                     @default(true)
+  can_view_dealers           Boolean?                     @default(true)
+  can_view_orders            Boolean?                     @default(true)
+  can_contact_dealers        Boolean?                     @default(true)
+  created_by                 Int?
+  created_at                 DateTime?                    @default(now()) @db.Timestamp(6)
+  last_login                 DateTime?                    @db.Timestamp(6)
+  updated_at                 DateTime?                    @default(now()) @db.Timestamp(6)
+  pincodes                   String?
+  district_unique_id         String?                      @db.VarChar(20)
+  password                   String?                      @db.VarChar(255)
+  district_user_activity_log district_user_activity_log[]
+  admins                     admins?                      @relation(fields: [created_by], references: [admin_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([is_active], map: "idx_district_users_active")
+  @@index([district], map: "idx_district_users_district")
+}
+
+model email_logs {
+  email_log_id    Int       @id @default(autoincrement())
+  order_id        Int?
+  recipient_email String    @db.VarChar(100)
+  email_type      String    @db.VarChar(50)
+  subject         String?   @db.VarChar(255)
+  email_status    String?   @default("pending") @db.VarChar(50)
+  error_message   String?
+  sent_at         DateTime? @db.Timestamp(6)
+  created_at      DateTime? @default(now()) @db.Timestamp(6)
+  orders          orders?   @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([email_status], map: "idx_email_logs_email_status")
+  @@index([order_id], map: "idx_email_logs_order_id")
+}
+
+model hd_accessories_pricing {
+  id          Int       @id @default(autoincrement())
+  ch_count    Int
+  smps_qty    Int
+  bnc_qty     Int
+  dc_jack_qty Int
+  total_cost  Decimal   @db.Decimal(10, 2)
+  description String?
+  is_active   Boolean?  @default(true)
+  created_at  DateTime? @default(now()) @db.Timestamp(6)
+
+  @@unique([ch_count, smps_qty])
+}
+
+model hd_camera_products {
+  id                Int       @id @default(autoincrement())
+  name              String    @db.VarChar(255)
+  brand             String    @db.VarChar(100)
+  camera_type       String    @db.VarChar(50)
+  resolution        String    @db.VarChar(20)
+  lens              String?   @db.VarChar(50)
+  price             Decimal   @db.Decimal(10, 2)
+  original_price    Decimal   @db.Decimal(10, 2)
+  image             String?
+  specs             String[]
+  rating            Decimal?  @default(4.5) @db.Decimal(2, 1)
+  reviews           Int?      @default(0)
+  is_active         Boolean?  @default(true)
+  created_at        DateTime? @default(now()) @db.Timestamp(6)
+  updated_at        DateTime? @default(now()) @db.Timestamp(6)
+  price_note        String?
+  hsn_code          String?   @db.VarChar(64)
+  product_code      String?   @db.VarChar(50)
+  description       String?
+  sale_price_ex_gst Decimal?  @default(0) @db.Decimal(10, 2)
+
+  @@index([is_active], map: "idx_hd_camera_active")
+  @@index([brand], map: "idx_hd_camera_brand")
+}
+
+model hd_combo_products {
+  id                  Int       @id @default(autoincrement())
+  name                String    @db.VarChar(255)
+  brand               String    @db.VarChar(100)
+  channels            Int
+  camera_type         String    @db.VarChar(50)
+  resolution          String    @db.VarChar(20)
+  hdd                 String    @db.VarChar(50)
+  cable               String    @db.VarChar(50)
+  price               Decimal   @db.Decimal(10, 2)
+  original_price      Decimal   @db.Decimal(10, 2)
+  image               String?
+  specs               String[]
+  rating              Decimal?  @default(4.5) @db.Decimal(2, 1)
+  reviews             Int?      @default(0)
+  is_active           Boolean?  @default(true)
+  created_at          DateTime? @default(now()) @db.Timestamp(6)
+  updated_at          DateTime? @default(now()) @db.Timestamp(6)
+  dvr                 Boolean?  @default(false)
+  nvr                 Boolean?  @default(false)
+  price_including_gst Decimal?  @db.Decimal(10, 2)
+  price_note          String?
+  hsn_code            String?   @db.VarChar(64)
+  product_code        String?   @db.VarChar(50)
+  description         String?
+  sale_price_ex_gst   Decimal?  @default(0) @db.Decimal(10, 2)
+
+  @@index([is_active], map: "idx_hd_combo_active")
+  @@index([brand], map: "idx_hd_combo_brand")
+}
+
+model homepage_bestseller_products {
+  id              Int             @id @default(autoincrement())
+  product_id      Int
+  display_order   Int             @default(0)
+  is_active       Boolean         @default(true)
+  created_at      DateTime        @default(now()) @db.Timestamp(6)
+  updated_at      DateTime        @default(now()) @db.Timestamp(6)
+  business_name   String          @default("best-seller")
+  dealer_products dealer_products @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([business_name, product_id], map: "idx_homepage_bestseller_business_product")
+  @@index([business_name], map: "idx_homepage_bestseller_business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model homepage_testimonials {
+  id               Int      @id @default(autoincrement())
+  customer_name    String
+  location         String   @default("")
+  testimonial_text String
+  rating           Int      @default(5)
+  display_order    Int      @default(0)
+  is_active        Boolean  @default(true)
+  created_at       DateTime @default(now()) @db.Timestamp(6)
+  updated_at       DateTime @default(now()) @db.Timestamp(6)
+
+  @@index([is_active, display_order, created_at], map: "idx_homepage_testimonials_active_order")
+}
+
+model installation_pricing {
+  id               Int       @id @default(autoincrement())
+  camera_qty_from  Int
+  camera_qty_to    Int
+  price_per_camera Decimal   @db.Decimal(10, 2)
+  description      String?
+  is_active        Boolean?  @default(true)
+  created_at       DateTime? @default(now()) @db.Timestamp(6)
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model installation_settings {
+  id                 Int       @id @default(autoincrement())
+  installation_cost  Decimal   @default(5000.00) @db.Decimal(10, 2)
+  amc_options        Json      @default("{\"with_1year\": 400, \"with_2year\": 700, \"without_1year\": 250, \"without_2year\": 200}")
+  created_at         DateTime? @default(now()) @db.Timestamp(6)
+  updated_at         DateTime? @default(now()) @db.Timestamp(6)
+  cod_advance_amount Decimal?  @default(200.00) @db.Decimal(10, 2)
+  cod_percentage     Decimal?  @default(10.00) @db.Decimal(5, 2)
+}
+
+model ip_accessories_pricing {
+  id          Int       @id @default(autoincrement())
+  ch_count    Int
+  poe_qty     Int
+  rj45_qty    Int
+  total_cost  Decimal   @db.Decimal(10, 2)
+  description String?
+  is_active   Boolean?  @default(true)
+  created_at  DateTime? @default(now()) @db.Timestamp(6)
+
+  @@unique([ch_count, poe_qty])
+}
+
+model ip_camera_products {
+  id                Int       @id @default(autoincrement())
+  name              String    @db.VarChar(255)
+  brand             String    @db.VarChar(100)
+  camera_type       String    @db.VarChar(50)
+  resolution        String    @db.VarChar(20)
+  poe               Boolean?  @default(false)
+  price             Decimal   @db.Decimal(10, 2)
+  original_price    Decimal   @db.Decimal(10, 2)
+  image             String?
+  specs             String[]
+  rating            Decimal?  @default(4.5) @db.Decimal(2, 1)
+  reviews           Int?      @default(0)
+  is_active         Boolean?  @default(true)
+  created_at        DateTime? @default(now()) @db.Timestamp(6)
+  updated_at        DateTime? @default(now()) @db.Timestamp(6)
+  price_note        String?
+  hsn_code          String?   @db.VarChar(64)
+  product_code      String?   @db.VarChar(50)
+  description       String?
+  sale_price_ex_gst Decimal?  @default(0) @db.Decimal(10, 2)
+
+  @@index([is_active], map: "idx_ip_camera_active")
+  @@index([brand], map: "idx_ip_camera_brand")
+}
+
+model ip_combo_products {
+  id                Int       @id @default(autoincrement())
+  name              String    @db.VarChar(255)
+  brand             String    @db.VarChar(100)
+  channels          Int
+  camera_type       String    @db.VarChar(50)
+  resolution        String    @db.VarChar(20)
+  hdd               String    @db.VarChar(50)
+  cable             String    @db.VarChar(50)
+  price             Decimal   @db.Decimal(10, 2)
+  original_price    Decimal   @db.Decimal(10, 2)
+  image             String?
+  specs             String[]
+  rating            Decimal?  @default(4.5) @db.Decimal(2, 1)
+  reviews           Int?      @default(0)
+  is_active         Boolean?  @default(true)
+  created_at        DateTime? @default(now()) @db.Timestamp(6)
+  updated_at        DateTime? @default(now()) @db.Timestamp(6)
+  dvr               Boolean?  @default(false)
+  nvr               Boolean?  @default(false)
+  price_note        String?
+  hsn_code          String?   @db.VarChar(64)
+  product_code      String?   @db.VarChar(50)
+  description       String?
+  sale_price_ex_gst Decimal?  @default(0) @db.Decimal(10, 2)
+
+  @@index([is_active], map: "idx_ip_combo_active")
+  @@index([brand], map: "idx_ip_combo_brand")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model order_allocation_log {
+  id         Int       @id @default(autoincrement())
+  order_id   Int?
+  log_type   String    @db.VarChar(50)
+  dealer_id  Int?
+  message    String?
+  details    Json?
+  created_at DateTime? @default(now()) @db.Timestamp(6)
+  dealers    dealers?  @relation(fields: [dealer_id], references: [dealer_id], onDelete: NoAction, onUpdate: NoAction)
+  orders     orders?   @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([order_id], map: "idx_allocation_log_order")
+  @@index([log_type], map: "idx_allocation_log_type")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model order_allocation_settings {
+  id            Int       @id @default(autoincrement())
+  setting_key   String    @unique @db.VarChar(100)
+  setting_value String
+  description   String?
+  updated_at    DateTime? @default(now()) @db.Timestamp(6)
+}
+
+model order_assignment_history {
+  id                   Int       @id @default(autoincrement())
+  order_id             Int
+  dealer_id            Int?
+  assigned_by          String?   @default("System") @db.VarChar(50)
+  assigned_by_admin_id Int?
+  assignment_method    String?   @default("Auto") @db.VarChar(20)
+  status               String?   @default("Pending") @db.VarChar(50)
+  sequence             Int?      @default(1)
+  assigned_at          DateTime? @default(now()) @db.Timestamp(6)
+  responded_at         DateTime? @db.Timestamp(6)
+  expiry_time          DateTime? @db.Timestamp(6)
+  remarks              String?
+  admins               admins?   @relation(fields: [assigned_by_admin_id], references: [admin_id], onDelete: NoAction, onUpdate: NoAction)
+  dealers              dealers?  @relation(fields: [dealer_id], references: [dealer_id], onDelete: NoAction, onUpdate: NoAction)
+  orders               orders    @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([dealer_id], map: "idx_oah_dealer")
+  @@index([expiry_time], map: "idx_oah_expiry")
+  @@index([order_id], map: "idx_oah_order")
+  @@index([status], map: "idx_oah_status")
+}
+
+model order_daily_sequence {
+  seq_date  DateTime @id @db.Date
+  seq_count Int?     @default(0)
+}
+
+model order_items {
+  id          Int       @id @default(autoincrement())
+  order_id    Int
+  product_id  Int?
+  item_type   String?   @default("product") @db.VarChar(50)
+  item_name   String    @db.VarChar(255)
+  quantity    Int       @default(1)
+  unit_price  Decimal   @db.Decimal(10, 2)
+  total_price Decimal   @db.Decimal(10, 2)
+  created_at  DateTime? @default(now()) @db.Timestamp(6)
+  hsn_code    String?   @db.VarChar(50)
+  orders      orders    @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([order_id], map: "idx_order_items_order_id")
+}
+
+model order_progress_updates {
+  id               Int       @id @default(autoincrement())
+  order_id         Int
+  dealer_id        Int
+  status_label     String    @db.VarChar(100)
+  notes            String?
+  estimated_days   Int?
+  is_delivery_done Boolean   @default(false)
+  created_at       DateTime? @default(now()) @db.Timestamptz(6)
+
+  @@index([order_id], map: "idx_opu_order_id")
+}
+
+model order_status_history {
+  history_id        Int       @id @default(autoincrement())
+  order_id          Int?
+  status            String    @db.VarChar(50)
+  remarks           String?
+  updated_by        Int?
+  updated_by_dealer Int?
+  created_at        DateTime? @default(now()) @db.Timestamp(6)
+  orders            orders?   @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction)
+  dealers           dealers?  @relation(fields: [updated_by_dealer], references: [dealer_id], onDelete: NoAction, onUpdate: NoAction)
+  admins            admins?   @relation(fields: [updated_by], references: [admin_id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model order_tracking_otps {
+  otp_id       Int       @id @default(autoincrement())
+  order_number String    @db.VarChar(50)
+  phone_number String    @db.VarChar(15)
+  otp_code     String    @db.VarChar(6)
+  is_verified  Boolean?  @default(false)
+  expires_at   DateTime  @db.Timestamp(6)
+  created_at   DateTime? @default(now()) @db.Timestamp(6)
+
+  @@index([expires_at], map: "idx_otp_expires")
+  @@index([order_number, phone_number], map: "idx_otp_order_phone")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model orders {
+  order_id                 Int                        @id @default(autoincrement())
+  order_number             String                     @unique @db.VarChar(50)
+  customer_name            String                     @db.VarChar(100)
+  customer_phone           String                     @db.VarChar(15)
+  customer_email           String?                    @db.VarChar(100)
+  order_type               String                     @db.VarChar(20)
+  combo_id                 Int?
+  installation_address     String
+  pincode                  String                     @db.VarChar(10)
+  city                     String?                    @db.VarChar(100)
+  state                    String?                    @db.VarChar(100)
+  camera_type              String?                    @db.VarChar(10)
+  brand                    String?                    @db.VarChar(50)
+  channels                 Int?
+  dvr_model                String?                    @db.VarChar(100)
+  indoor_cameras           Json?
+  outdoor_cameras          Json?
+  storage_size             String?                    @db.VarChar(20)
+  cable_option             String?                    @db.VarChar(50)
+  includes_accessories     Boolean?                   @default(false)
+  includes_installation    Boolean?                   @default(false)
+  subtotal                 Decimal?                   @db.Decimal(10, 2)
+  installation_charges     Decimal?                   @default(0) @db.Decimal(10, 2)
+  delivery_charges         Decimal?                   @default(0) @db.Decimal(10, 2)
+  tax_amount               Decimal?                   @default(0) @db.Decimal(10, 2)
+  discount_amount          Decimal?                   @default(0) @db.Decimal(10, 2)
+  total_amount             Decimal                    @db.Decimal(10, 2)
+  status                   String?                    @default("Pending") @db.VarChar(50)
+  assigned_dealer_id       Int?
+  assigned_at              DateTime?                  @db.Timestamp(6)
+  expected_delivery_date   DateTime?                  @db.Date
+  actual_delivery_date     DateTime?                  @db.Timestamp(6)
+  installation_date        DateTime?                  @db.Timestamp(6)
+  installation_notes       String?
+  payment_status           String?                    @default("Pending") @db.VarChar(50)
+  payment_method           String?                    @db.VarChar(50)
+  advance_amount           Decimal?                   @default(0) @db.Decimal(10, 2)
+  customer_feedback        String?
+  customer_rating          Int?
+  created_by               Int?
+  created_at               DateTime?                  @default(now()) @db.Timestamp(6)
+  updated_at               DateTime?                  @default(now()) @db.Timestamp(6)
+  products                 Json?
+  products_total           Decimal?                   @db.Decimal(10, 2)
+  with_amc                 Boolean?                   @default(false)
+  amc_details              Json?
+  amc_cost                 Decimal?                   @default(0) @db.Decimal(10, 2)
+  landmark                 String?                    @db.VarChar(255)
+  payment_id               String?                    @db.VarChar(255)
+  razorpay_order_id        String?                    @db.VarChar(255)
+  referral_code_used       String?                    @db.VarChar(20)
+  referral_discount        Decimal?                   @default(0) @db.Decimal(10, 2)
+  points_redeemed          Decimal?                   @default(0) @db.Decimal(10, 2)
+  is_first_order           Boolean?                   @default(false)
+  order_token              String?                    @unique @db.VarChar(100)
+  is_guest_order           Boolean?                   @default(false)
+  tracking_link_sent       Boolean?                   @default(false)
+  customer_id              Int?
+  task_accepted_by_portal  String?                    @db.VarChar(20)
+  task_accepted_by_name    String?
+  task_accepted_by_details Json?
+  task_accepted_at         DateTime?                  @db.Timestamp(6)
+  customer_gstin           String?                    @db.VarChar(50)
+  assignment_method        String?                    @default("Auto") @db.VarChar(20)
+  dealer_response_status   String?                    @default("Pending") @db.VarChar(50)
+  assignment_expiry_time   DateTime?                  @db.Timestamp(6)
+  customer_latitude        Decimal?                   @db.Decimal(10, 8)
+  customer_longitude       Decimal?                   @db.Decimal(11, 8)
+  account_transactions     account_transactions[]
+  amc_calls                amc_calls[]
+  customer_invoice_numbers customer_invoice_numbers?
+  dealer_order_requests    dealer_order_requests[]
+  email_logs               email_logs[]
+  order_allocation_log     order_allocation_log[]
+  order_assignment_history order_assignment_history[]
+  order_items              order_items[]
+  order_status_history     order_status_history[]
+  dealers                  dealers?                   @relation(fields: [assigned_dealer_id], references: [dealer_id], onDelete: NoAction, onUpdate: NoAction)
+  combo_offers             combo_offers?              @relation(fields: [combo_id], references: [combo_id], onDelete: NoAction, onUpdate: NoAction)
+  admins                   admins?                    @relation(fields: [created_by], references: [admin_id], onDelete: NoAction, onUpdate: NoAction)
+  customers                customers?                 @relation(fields: [customer_id], references: [customer_id], onUpdate: NoAction)
+  reward_transactions      reward_transactions[]
+  service_requests         service_requests[]
+  support_tickets          support_tickets[]
+
+  @@index([assigned_dealer_id], map: "idx_orders_assigned_dealer")
+  @@index([created_at(sort: Desc)], map: "idx_orders_created_at")
+  @@index([customer_id], map: "idx_orders_customer_id")
+  @@index([assignment_expiry_time], map: "idx_orders_expiry")
+  @@index([is_first_order], map: "idx_orders_is_first_order")
+  @@index([is_guest_order], map: "idx_orders_is_guest_order")
+  @@index([order_number], map: "idx_orders_order_number")
+  @@index([order_token], map: "idx_orders_order_token")
+  @@index([payment_id], map: "idx_orders_payment_id")
+  @@index([customer_phone], map: "idx_orders_phone")
+  @@index([pincode], map: "idx_orders_pincode")
+  @@index([razorpay_order_id], map: "idx_orders_razorpay_order_id")
+  @@index([referral_code_used], map: "idx_orders_referral_code")
+  @@index([dealer_response_status], map: "idx_orders_response_status")
+  @@index([status], map: "idx_orders_status")
+  @@index([order_type, status], map: "idx_orders_type_status")
+}
+
+model pending_admins {
+  id            Int       @id @default(autoincrement())
+  username      String    @db.VarChar(100)
+  email         String    @unique @db.VarChar(255)
+  password_hash String
+  role          String?   @default("admin") @db.VarChar(50)
+  status        String?   @default("Pending") @db.VarChar(20)
+  requested_at  DateTime? @default(now()) @db.Timestamp(6)
+  reviewed_at   DateTime? @db.Timestamp(6)
+  reviewed_by   String?   @db.VarChar(100)
+}
+
+model pincode_master {
+  pincode     String    @id @db.VarChar(6)
+  latitude    Decimal   @db.Decimal(10, 8)
+  longitude   Decimal   @db.Decimal(11, 8)
+  district    String?   @db.VarChar(100)
+  state       String?   @db.VarChar(100)
+  office_name String?   @db.VarChar(200)
+  created_at  DateTime? @default(now()) @db.Timestamp(6)
+}
+
+model pixel_options {
+  id             Int              @id @default(autoincrement())
+  name           String           @unique @db.VarChar(50)
+  display_order  Int?             @default(0)
+  is_active      Boolean?         @default(true)
+  created_at     DateTime?        @default(now()) @db.Timestamp(6)
+  price          Decimal?         @default(0) @db.Decimal(10, 2)
+  camera_pricing camera_pricing[]
+}
+
+model portal_login_activity {
+  id          Int      @id @default(autoincrement())
+  entity_type String   @db.VarChar(30)
+  entity_id   String   @db.VarChar(80)
+  entity_name String   @db.VarChar(180)
+  portal      String   @db.VarChar(30)
+  event_type  String   @db.VarChar(20)
+  ip_address  String?  @db.VarChar(80)
+  user_agent  String?
+  occurred_at DateTime @default(now()) @db.Timestamp(6)
+
+  @@index([occurred_at(sort: Desc)], map: "idx_portal_login_activity_time")
+  @@index([entity_type, event_type], map: "idx_portal_login_activity_type")
+}
+
+model portal_notifications {
+  id            Int       @id @default(autoincrement())
+  portal        String    @db.VarChar(20)
+  recipient_key String?   @db.VarChar(120)
+  title         String    @db.VarChar(255)
+  message       String
+  type          String?   @default("info") @db.VarChar(50)
+  priority      String?   @default("normal") @db.VarChar(20)
+  action_url    String?
+  metadata      Json?
+  is_read       Boolean?  @default(false)
+  created_by    String?   @default("system") @db.VarChar(50)
+  created_at    DateTime? @default(now()) @db.Timestamp(6)
+  read_at       DateTime? @db.Timestamp(6)
+
+  @@index([portal, recipient_key, created_at(sort: Desc)], map: "idx_portal_notifications_scope")
+}
+
+model quotation_settings {
+  id            Int       @id @default(autoincrement())
+  setting_key   String    @unique @db.VarChar(100)
+  setting_value String
+  description   String?
+  updated_at    DateTime? @default(now()) @db.Timestamp(6)
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model referral_transactions {
+  id                                                              Int       @id @default(autoincrement())
+  referrer_customer_id                                            Int
+  referred_customer_id                                            Int       @unique(map: "unique_referral_per_user")
+  order_id                                                        Int?
+  referral_code                                                   String    @db.VarChar(20)
+  referrer_reward                                                 Decimal?  @default(100) @db.Decimal(10, 2)
+  referred_discount                                               Decimal?  @default(50) @db.Decimal(10, 2)
+  status                                                          String?   @default("pending") @db.VarChar(20)
+  created_at                                                      DateTime? @default(now()) @db.Timestamp(6)
+  completed_at                                                    DateTime? @db.Timestamp(6)
+  customers_referral_transactions_referred_customer_idTocustomers customers @relation("referral_transactions_referred_customer_idTocustomers", fields: [referred_customer_id], references: [customer_id], onDelete: Cascade, onUpdate: NoAction)
+  customers_referral_transactions_referrer_customer_idTocustomers customers @relation("referral_transactions_referrer_customer_idTocustomers", fields: [referrer_customer_id], references: [customer_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([referred_customer_id], map: "idx_referral_transactions_referred")
+  @@index([referrer_customer_id], map: "idx_referral_transactions_referrer")
+  @@index([status], map: "idx_referral_transactions_status")
+}
+
+model reward_transactions {
+  transaction_id      Int       @id @default(autoincrement())
+  dealer_id           Int
+  order_id            Int?
+  transaction_type    String    @db.VarChar(50)
+  points              Int
+  description         String?
+  delivery_time_hours Decimal?  @db.Decimal(10, 2)
+  created_at          DateTime? @default(now()) @db.Timestamp(6)
+  dealers             dealers   @relation(fields: [dealer_id], references: [dealer_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_reward_transactions_dealer")
+  orders              orders?   @relation(fields: [order_id], references: [order_id], onUpdate: NoAction, map: "fk_reward_transactions_order")
+
+  @@index([dealer_id], map: "idx_reward_transactions_dealer")
+  @@index([order_id], map: "idx_reward_transactions_order")
+}
+
+model service_requests {
+  request_id          Int       @id @default(autoincrement())
+  request_type        String    @db.VarChar(50)
+  order_id            Int?
+  customer_name       String    @db.VarChar(100)
+  customer_phone      String    @db.VarChar(15)
+  address             String
+  pincode             String    @db.VarChar(10)
+  requirement_details String?
+  quotation_amount    Decimal?  @db.Decimal(10, 2)
+  status              String?   @default("Pending") @db.VarChar(50)
+  assigned_dealer_id  Int?
+  allocation_date     DateTime? @db.Timestamp(6)
+  visit_date          DateTime? @db.Timestamp(6)
+  resolution_notes    String?
+  created_at          DateTime? @default(now()) @db.Timestamp(6)
+  dealers             dealers?  @relation(fields: [assigned_dealer_id], references: [dealer_id], onDelete: NoAction, onUpdate: NoAction)
+  orders              orders?   @relation(fields: [order_id], references: [order_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([pincode], map: "idx_service_pincode")
+  @@index([status], map: "idx_service_status")
+}
+
+model sim_4g_camera_products {
+  id                Int       @id @default(autoincrement())
+  name              String    @db.VarChar(255)
+  brand             String    @db.VarChar(100)
+  resolution        String    @db.VarChar(20)
+  sim_support       String    @db.VarChar(50)
+  battery           String?   @db.VarChar(50)
+  price             Decimal   @db.Decimal(10, 2)
+  original_price    Decimal   @db.Decimal(10, 2)
+  image             String?
+  specs             String[]
+  rating            Decimal?  @default(4.5) @db.Decimal(2, 1)
+  reviews           Int?      @default(0)
+  is_active         Boolean?  @default(true)
+  created_at        DateTime? @default(now()) @db.Timestamp(6)
+  updated_at        DateTime? @default(now()) @db.Timestamp(6)
+  price_note        String?
+  hsn_code          String?   @db.VarChar(64)
+  product_code      String?   @db.VarChar(50)
+  description       String?
+  sale_price_ex_gst Decimal?  @default(0) @db.Decimal(10, 2)
+
+  @@index([is_active], map: "idx_sim_4g_camera_active")
+  @@index([brand], map: "idx_sim_4g_camera_brand")
+}
+
+model solar_camera_products {
+  id                Int       @id @default(autoincrement())
+  name              String    @db.VarChar(255)
+  brand             String    @db.VarChar(100)
+  resolution        String    @db.VarChar(20)
+  solar_panel       String?   @db.VarChar(50)
+  battery           String?   @db.VarChar(50)
+  price             Decimal   @db.Decimal(10, 2)
+  original_price    Decimal   @db.Decimal(10, 2)
+  image             String?
+  specs             String[]
+  rating            Decimal?  @default(4.5) @db.Decimal(2, 1)
+  reviews           Int?      @default(0)
+  is_active         Boolean?  @default(true)
+  created_at        DateTime? @default(now()) @db.Timestamp(6)
+  updated_at        DateTime? @default(now()) @db.Timestamp(6)
+  price_note        String?
+  hsn_code          String?   @db.VarChar(64)
+  product_code      String?   @db.VarChar(50)
+  description       String?
+  sale_price_ex_gst Decimal?  @default(0) @db.Decimal(10, 2)
+
+  @@index([is_active], map: "idx_solar_camera_active")
+  @@index([brand], map: "idx_solar_camera_brand")
+}
+
+model storage_options {
+  id            Int       @id @default(autoincrement())
+  capacity      String    @unique @db.VarChar(50)
+  price         Decimal   @db.Decimal(10, 2)
+  display_order Int?      @default(0)
+  is_active     Boolean?  @default(true)
+  created_at    DateTime? @default(now()) @db.Timestamp(6)
+  hd_price      Decimal?  @default(0) @db.Decimal(10, 2)
+  ip_price      Decimal?  @default(0) @db.Decimal(10, 2)
+}
+
+model support_ticket_dealer_assignments {
+  id                   Int             @id @default(autoincrement())
+  ticket_id            Int
+  dealer_id            Int
+  assign_mode          String          @default("single") @db.VarChar(20)
+  assigned_by_role     String?         @db.VarChar(20)
+  assigned_by_name     String?         @db.VarChar(120)
+  created_at           DateTime        @default(now()) @db.Timestamp(6)
+  response_status      String          @default("pending") @db.VarChar(30)
+  response_note        String?
+  responded_at         DateTime?       @db.Timestamp(6)
+  response_deadline_at DateTime?       @db.Timestamp(6)
+  dealers              dealers         @relation(fields: [dealer_id], references: [dealer_id], onDelete: Cascade, onUpdate: NoAction)
+  support_tickets      support_tickets @relation(fields: [ticket_id], references: [ticket_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([ticket_id, dealer_id])
+  @@index([response_deadline_at], map: "idx_support_ticket_dealer_assignments_deadline")
+  @@index([dealer_id], map: "idx_support_ticket_dealer_assignments_dealer")
+  @@index([response_status], map: "idx_support_ticket_dealer_assignments_status")
+  @@index([ticket_id], map: "idx_support_ticket_dealer_assignments_ticket")
+}
+
+model support_ticket_messages {
+  message_id      Int             @id @default(autoincrement())
+  ticket_id       Int
+  channel         String          @default("customer") @db.VarChar(20)
+  sender_role     String          @db.VarChar(20)
+  sender_name     String?         @db.VarChar(120)
+  message_text    String
+  attachment_url  String?
+  is_internal     Boolean         @default(false)
+  created_at      DateTime        @default(now()) @db.Timestamp(6)
+  support_tickets support_tickets @relation(fields: [ticket_id], references: [ticket_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([ticket_id], map: "idx_support_messages_ticket_id")
+}
+
+model support_tickets {
+  ticket_id                         Int                                 @id @default(autoincrement())
+  ticket_number                     String                              @unique @db.VarChar(40)
+  customer_id                       Int?
+  customer_name                     String                              @db.VarChar(120)
+  customer_email                    String                              @db.VarChar(140)
+  customer_phone                    String?                             @db.VarChar(25)
+  category                          String                              @db.VarChar(120)
+  sub_category                      String                              @db.VarChar(120)
+  reference_order_id                Int?
+  reference_order_number            String?                             @db.VarChar(60)
+  description                       String
+  attachment_url                    String?
+  district                          String?                             @db.VarChar(100)
+  dealer_id                         Int?
+  status                            String                              @default("open") @db.VarChar(40)
+  priority                          String                              @default("normal") @db.VarChar(20)
+  last_message_at                   DateTime                            @default(now()) @db.Timestamp(6)
+  created_at                        DateTime                            @default(now()) @db.Timestamp(6)
+  updated_at                        DateTime                            @default(now()) @db.Timestamp(6)
+  ticket_source                     String                              @default("general_support") @db.VarChar(40)
+  support_ticket_dealer_assignments support_ticket_dealer_assignments[]
+  support_ticket_messages           support_ticket_messages[]
+  customers                         customers?                          @relation(fields: [customer_id], references: [customer_id], onDelete: NoAction, onUpdate: NoAction)
+  dealers                           dealers?                            @relation(fields: [dealer_id], references: [dealer_id], onDelete: NoAction, onUpdate: NoAction)
+  orders                            orders?                             @relation(fields: [reference_order_id], references: [order_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([customer_email], map: "idx_support_tickets_customer_email")
+  @@index([dealer_id], map: "idx_support_tickets_dealer_id")
+  @@index([district], map: "idx_support_tickets_district")
+  @@index([ticket_source], map: "idx_support_tickets_source")
+  @@index([status], map: "idx_support_tickets_status")
+}
+
+model wifi_camera_products {
+  id                Int       @id @default(autoincrement())
+  name              String    @db.VarChar(255)
+  brand             String    @db.VarChar(100)
+  resolution        String    @db.VarChar(20)
+  connectivity      String    @db.VarChar(50)
+  night_vision      Boolean?  @default(false)
+  price             Decimal   @db.Decimal(10, 2)
+  original_price    Decimal   @db.Decimal(10, 2)
+  image             String?
+  specs             String[]
+  rating            Decimal?  @default(4.5) @db.Decimal(2, 1)
+  reviews           Int?      @default(0)
+  is_active         Boolean?  @default(true)
+  created_at        DateTime? @default(now()) @db.Timestamp(6)
+  updated_at        DateTime? @default(now()) @db.Timestamp(6)
+  price_note        String?
+  hsn_code          String?   @db.VarChar(64)
+  product_code      String?   @db.VarChar(50)
+  description       String?
+  sale_price_ex_gst Decimal?  @default(0) @db.Decimal(10, 2)
+
+  @@index([is_active], map: "idx_wifi_camera_active")
+  @@index([brand], map: "idx_wifi_camera_brand")
+}
+
+model product_import_log {
+  id               Int       @id @default(autoincrement())
+  import_type      String    @db.VarChar(20)
+  category         String?   @db.VarChar(50)
+  file_name        String?   @db.VarChar(255)
+  uploaded_by      String?   @db.VarChar(120)
+  total_rows       Int?      @default(0)
+  new_products     Int?      @default(0)
+  duplicates_found Int?      @default(0)
+  products_updated Int?      @default(0)
+  failed_rows      Int?      @default(0)
+  images_imported  Int?      @default(0)
+  status           String?   @default("completed") @db.VarChar(20)
+  error_details    String?
+  raw_data         Json?
+  created_at       DateTime? @default(now()) @db.Timestamp(6)
+
+  @@index([import_type, created_at(sort: Desc)], map: "idx_product_import_log_type_created")
+}
